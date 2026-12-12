@@ -26,110 +26,287 @@ st.set_page_config(
 )
 
 
-# Custom CSS
+# Custom CSS - Automatically follows Streamlit Light/Dark theme
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #0e1117;
-        color: #f8fafc;
+    /* Main application */
+    .stApp,
+    [data-testid="stMain"],
+    [data-testid="stMainBlockContainer"] {
+        background-color: var(--background-color) !important;
+        color: var(--text-color) !important;
     }
 
-    [data-testid="stSidebar"] {
-        background-color: #151922;
+    .block-container {
+        max-width: 1440px;
+        padding-top: 2.2rem;
+        padding-bottom: 3rem;
     }
 
-    .stApp p,
-    .stApp label,
-    .stApp span,
+    /* Typography */
     .stApp h1,
     .stApp h2,
     .stApp h3,
-    .stApp div {
-        color: #f1f5f9;
+    .stApp h4,
+    .stApp p,
+    .stApp label,
+    .stApp li,
+    .stApp [data-testid="stCaptionContainer"] {
+        color: var(--text-color);
     }
 
     .main-title {
-        font-size: 36px;
-        font-weight: 700;
-        color: #ffffff !important;
+        font-size: 2.55rem;
+        line-height: 1.15;
+        font-weight: 800;
+        letter-spacing: -0.045em;
+        color: var(--text-color) !important;
+        margin-bottom: 0.35rem;
     }
 
     .subtitle {
-        color: #a1a1aa !important;
-        font-size: 16px;
+        color: var(--text-color) !important;
+        opacity: 0.75;
+        font-size: 1.05rem;
+        margin-top: 0;
     }
 
+    /* Header */
+    [data-testid="stHeader"] {
+        background: var(--background-color) !important;
+    }
+
+    /* Sidebar */
+    [data-testid="stSidebar"] {
+        background: var(--secondary-background-color) !important;
+        border-right: 1px solid var(--border-color);
+    }
+
+    [data-testid="stSidebar"] > div:first-child {
+        padding-top: 1.5rem;
+    }
+
+    [data-testid="stSidebar"] h1 {
+        color: var(--text-color) !important;
+        font-size: 1.55rem;
+        letter-spacing: -0.04em;
+    }
+
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+        color: var(--text-color) !important;
+        opacity: 0.7;
+    }
+
+    [data-testid="stSidebar"] [data-testid="stRadio"] > label {
+        color: var(--text-color) !important;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin-bottom: 0.6rem;
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] {
+        gap: 0.3rem;
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+        background: transparent;
+        border-radius: 9px;
+        padding: 0.58rem 0.7rem;
+        transition: background 0.18s ease;
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] label:hover {
+        background: var(--background-color);
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] label p {
+        color: var(--text-color) !important;
+        font-weight: 550;
+        font-size: 0.91rem;
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+        background: var(--primary-color);
+        border: 1px solid var(--primary-color);
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p {
+        color: white !important;
+        font-weight: 700;
+    }
+
+    /* Metric Cards */
+    [data-testid="stMetric"] {
+        background: var(--secondary-background-color) !important;
+        border: 1px solid var(--border-color);
+        border-radius: 14px;
+        padding: 1.1rem 1.2rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    [data-testid="stMetricLabel"],
+    [data-testid="stMetricLabel"] p,
+    [data-testid="stMetricValue"] {
+        color: var(--text-color) !important;
+    }
+
+    [data-testid="stMetricDelta"] {
+        font-size: 0.82rem;
+    }
+
+    /* Buttons */
+    .stButton button,
+    [data-testid="stFormSubmitButton"] button,
+    .stDownloadButton button {
+        background: var(--primary-color) !important;
+        color: white !important;
+        border: 1px solid var(--primary-color) !important;
+        border-radius: 9px !important;
+        min-height: 2.55rem;
+        padding: 0.45rem 1rem;
+        font-weight: 650 !important;
+        transition: all 0.18s ease;
+    }
+
+    .stButton button *,
+    [data-testid="stFormSubmitButton"] button *,
+    .stDownloadButton button * {
+        color: white !important;
+    }
+
+    .stButton button:hover,
+    [data-testid="stFormSubmitButton"] button:hover,
+    .stDownloadButton button:hover {
+        filter: brightness(0.9);
+        transform: translateY(-1px);
+    }
+
+    /* File Uploader */
     [data-testid="stFileUploader"] {
-        background-color: #1c2330;
-        border: 1px solid #374151;
-        border-radius: 12px;
-        padding: 16px;
+        background: var(--secondary-background-color) !important;
+        border: 1.5px dashed var(--border-color);
+        border-radius: 14px;
+        padding: 1.1rem;
+    }
+
+    [data-testid="stFileUploader"] section {
+        background: transparent !important;
     }
 
     [data-testid="stFileUploader"] button {
-        background-color: #2563eb !important;
-        color: #ffffff !important;
-        border: none !important;
+        background: var(--background-color) !important;
+        color: var(--text-color) !important;
+        border: 1px solid var(--border-color) !important;
         border-radius: 8px !important;
     }
 
-    [data-testid="stFileUploader"] button:hover {
-        background-color: #3b82f6 !important;
+    [data-testid="stFileUploader"] button * {
+        color: var(--text-color) !important;
     }
 
-    .stButton button {
-        background-color: #2563eb;
-        color: white !important;
-        border-radius: 8px;
-        border: none;
+    /* Inputs */
+    [data-testid="stTextInput"] input,
+    [data-testid="stNumberInput"] input,
+    [data-testid="stDateInput"] input,
+    [data-testid="stTextArea"] textarea {
+        background: var(--secondary-background-color) !important;
+        color: var(--text-color) !important;
+        border: 1px solid var(--border-color) !important;
+        border-radius: 9px !important;
     }
 
-    /* Download Buttons */
-    .stDownloadButton button {
-        background-color: #2563eb !important;
-        color: #ffffff !important;
-        border: 1px solid #2563eb !important;
-        border-radius: 8px !important;
-        transition: background-color 0.2s ease;
+    [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+    [data-testid="stMultiSelect"] [data-baseweb="select"] > div {
+        background: var(--secondary-background-color) !important;
+        border-color: var(--border-color) !important;
+        border-radius: 9px !important;
     }
 
-    .stDownloadButton button p,
-    .stDownloadButton button span {
-        color: #ffffff !important;
+    [data-testid="stSelectbox"] *,
+    [data-testid="stMultiSelect"] * {
+        color: var(--text-color);
     }
 
-    .stDownloadButton button:hover {
-        background-color: #3b82f6 !important;
-        color: #ffffff !important;
-        border-color: #3b82f6 !important;
+    [data-testid="stCheckbox"] label p,
+    [data-testid="stRadio"] label p {
+        color: var(--text-color) !important;
     }
 
-    .stDownloadButton button:focus,
-    .stDownloadButton button:active {
-        background-color: #2563eb !important;
-        color: #ffffff !important;
+    /* Dropdowns */
+    [data-baseweb="popover"],
+    [data-baseweb="menu"],
+    [role="listbox"] {
+        background: var(--secondary-background-color) !important;
+        color: var(--text-color) !important;
     }
 
-    [data-testid="stMetric"] {
-        background-color: #1c2330;
-        padding: 18px;
+    [role="option"] {
+        color: var(--text-color) !important;
+    }
+
+    /* Tables */
+    [data-testid="stDataFrame"],
+    [data-testid="stTable"] {
+        background: var(--secondary-background-color) !important;
+        border: 1px solid var(--border-color);
         border-radius: 12px;
-        border: 1px solid #374151;
+        overflow: hidden;
     }
 
-    [data-testid="stDataFrame"] [role="toolbar"] {
-        background-color: #1e293b !important;
-        border: 1px solid #334155 !important;
-        border-radius: 8px !important;
+    /* Forms */
+    [data-testid="stForm"] {
+        background: var(--secondary-background-color) !important;
+        border: 1px solid var(--border-color);
+        border-radius: 13px;
+        padding: 1rem 1.1rem;
     }
 
-    [data-testid="stDataFrame"] [role="toolbar"] button {
-        background-color: #1e293b !important;
-        color: #ffffff !important;
+    /* Alerts */
+    [data-testid="stAlert"] {
+        border-radius: 10px;
     }
 
-    [data-testid="stDataFrame"] [role="toolbar"] button:hover {
-        background-color: #2563eb !important;
+    /* Charts */
+    [data-testid="stPlotlyChart"] {
+        background: var(--secondary-background-color) !important;
+        border: 1px solid var(--border-color);
+        border-radius: 13px;
+        padding: 0.45rem;
+    }
+
+    /* Progress Bar */
+    [data-testid="stProgressBar"] > div {
+        border-radius: 99px;
+    }
+
+    /* Tabs */
+    [data-testid="stTabs"] button {
+        color: var(--text-color) !important;
+        font-weight: 600;
+    }
+
+    [data-testid="stTabs"] button[aria-selected="true"] {
+        color: var(--primary-color) !important;
+    }
+
+    /* Dividers */
+    hr {
+        border-color: var(--border-color) !important;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .block-container {
+            padding-top: 1.2rem;
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+
+        .main-title {
+            font-size: 2rem;
+        }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -177,6 +354,7 @@ with st.sidebar:
             "Dashboard",
             "Data Preview",
             "Data Quality Overview",
+            "Data Transformation Studio",
             "Data Cleaning",
             "Data Filtering",
             "Visualizations",
@@ -288,7 +466,6 @@ elif page == "Data Quality Overview":
         missing_count = int(df.isnull().sum().sum())
         duplicate_count = int(df.duplicated().sum())
 
-        # Calculate percentages
         missing_percentage = (
             (missing_count / total_cells) * 100
             if total_cells > 0 else 0
@@ -299,13 +476,11 @@ elif page == "Data Quality Overview":
             if total_rows > 0 else 0
         )
 
-        # Calculate quality score
         quality_score = max(
             0,
             100 - ((missing_percentage + duplicate_percentage) / 2)
         )
 
-        # Determine quality status
         if quality_score >= 90:
             quality_status = "Good"
         elif quality_score >= 70:
@@ -315,7 +490,6 @@ elif page == "Data Quality Overview":
 
         st.divider()
 
-        # Overall Quality Score
         st.subheader("Overall Dataset Quality")
 
         score_col1, score_col2 = st.columns(2)
@@ -341,47 +515,30 @@ elif page == "Data Quality Overview":
 
         st.divider()
 
-        # Dataset Quality Metrics
         st.subheader("Dataset Quality Metrics")
 
         col1, col2, col3, col4 = st.columns(4)
 
         with col1:
-            st.metric(
-                "Total Rows",
-                total_rows
-            )
+            st.metric("Total Rows", total_rows)
 
         with col2:
-            st.metric(
-                "Total Columns",
-                total_columns
-            )
+            st.metric("Total Columns", total_columns)
 
         with col3:
-            st.metric(
-                "Missing Values",
-                missing_count
-            )
+            st.metric("Missing Values", missing_count)
 
         with col4:
-            st.metric(
-                "Duplicate Rows",
-                duplicate_count
-            )
+            st.metric("Duplicate Rows", duplicate_count)
 
         st.divider()
 
-        # Missing Values Analysis
         st.subheader("Missing Values Analysis")
 
         col1, col2 = st.columns(2)
 
         with col1:
-            st.metric(
-                "Missing Values",
-                missing_count
-            )
+            st.metric("Missing Values", missing_count)
 
         with col2:
             st.metric(
@@ -398,16 +555,12 @@ elif page == "Data Quality Overview":
 
         st.divider()
 
-        # Duplicate Rows Analysis
         st.subheader("Duplicate Rows Analysis")
 
         col1, col2 = st.columns(2)
 
         with col1:
-            st.metric(
-                "Duplicate Rows",
-                duplicate_count
-            )
+            st.metric("Duplicate Rows", duplicate_count)
 
         with col2:
             st.metric(
@@ -424,7 +577,6 @@ elif page == "Data Quality Overview":
 
         st.divider()
 
-        # Column-wise Quality Report
         st.subheader("Column-wise Quality Report")
 
         column_quality = pd.DataFrame({
@@ -451,7 +603,6 @@ elif page == "Data Quality Overview":
 
         st.divider()
 
-        # Quality Recommendations
         st.subheader("Data Quality Recommendations")
 
         recommendations = []
@@ -476,7 +627,6 @@ elif page == "Data Quality Overview":
 
         st.divider()
 
-        # Download Quality Report
         st.subheader("Download Quality Report")
 
         quality_csv = column_quality.to_csv(
@@ -487,6 +637,339 @@ elif page == "Data Quality Overview":
             label="Download Quality Report",
             data=quality_csv,
             file_name="datalens_quality_report.csv",
+            mime="text/csv"
+        )
+
+    else:
+        st.info("Upload a dataset from the Dashboard first.")
+
+
+# Data Transformation Studio
+elif page == "Data Transformation Studio":
+
+    st.title("Data Transformation Studio")
+    st.write("Transform, modify and prepare your dataset for analysis.")
+
+    if st.session_state.df is not None:
+
+        df = st.session_state.df.copy()
+
+        st.divider()
+
+        st.subheader("Dataset Overview")
+
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+            st.metric("Total Rows", len(df))
+
+        with col2:
+            st.metric("Total Columns", len(df.columns))
+
+        with col3:
+            st.metric(
+                "Numeric Columns",
+                len(df.select_dtypes(include="number").columns)
+            )
+
+        st.divider()
+
+        # 1. Rename Columns
+        st.subheader("1. Rename Columns")
+
+        with st.form("rename_column_form"):
+
+            selected_column = st.selectbox(
+                "Select Column",
+                df.columns.tolist(),
+                key="rename_select"
+            )
+
+            new_column_name = st.text_input(
+                "Enter New Column Name",
+                value=str(selected_column),
+                key="rename_new_name"
+            )
+
+            rename_submit = st.form_submit_button("Rename Column")
+
+            if rename_submit:
+
+                new_column_name = new_column_name.strip()
+
+                if not new_column_name:
+                    st.error("Column name cannot be empty.")
+
+                elif (
+                    new_column_name != selected_column
+                    and new_column_name in df.columns
+                ):
+                    st.error("This column name already exists.")
+
+                else:
+
+                    updated_df = st.session_state.df.copy()
+
+                    updated_df = updated_df.rename(
+                        columns={selected_column: new_column_name}
+                    )
+
+                    st.session_state.df = updated_df
+
+                    st.success("Column renamed successfully!")
+                    st.rerun()
+
+        st.divider()
+
+        # 2. Change Data Types
+        st.subheader("2. Change Column Data Type")
+
+        with st.form("change_dtype_form"):
+
+            dtype_column = st.selectbox(
+                "Select Column",
+                df.columns.tolist(),
+                key="dtype_column"
+            )
+
+            target_dtype = st.selectbox(
+                "Select New Data Type",
+                [
+                    "Integer",
+                    "Float",
+                    "String",
+                    "DateTime",
+                    "Category"
+                ]
+            )
+
+            dtype_submit = st.form_submit_button("Convert Data Type")
+
+            if dtype_submit:
+
+                try:
+
+                    updated_df = st.session_state.df.copy()
+
+                    if target_dtype == "Integer":
+                        updated_df[dtype_column] = pd.to_numeric(
+                            updated_df[dtype_column],
+                            errors="raise"
+                        ).astype("Int64")
+
+                    elif target_dtype == "Float":
+                        updated_df[dtype_column] = pd.to_numeric(
+                            updated_df[dtype_column],
+                            errors="raise"
+                        ).astype(float)
+
+                    elif target_dtype == "String":
+                        updated_df[dtype_column] = (
+                            updated_df[dtype_column].astype("string")
+                        )
+
+                    elif target_dtype == "DateTime":
+                        updated_df[dtype_column] = pd.to_datetime(
+                            updated_df[dtype_column],
+                            errors="raise"
+                        )
+
+                    elif target_dtype == "Category":
+                        updated_df[dtype_column] = (
+                            updated_df[dtype_column].astype("category")
+                        )
+
+                    st.session_state.df = updated_df
+
+                    st.success(
+                        f"{dtype_column} converted to "
+                        f"{target_dtype} successfully!"
+                    )
+
+                    st.rerun()
+
+                except Exception as e:
+                    st.error(f"Unable to convert data type: {e}")
+
+        st.divider()
+
+        # 3. Create Calculated Column
+        st.subheader("3. Create Calculated Column")
+
+        numeric_columns = df.select_dtypes(
+            include="number"
+        ).columns.tolist()
+
+        if len(numeric_columns) >= 2:
+
+            with st.form("calculated_column_form"):
+
+                calculated_column_name = st.text_input(
+                    "New Column Name",
+                    placeholder="Example: Total_Sales"
+                )
+
+                col1, col2 = st.columns(2)
+
+                with col1:
+                    first_column = st.selectbox(
+                        "First Numeric Column",
+                        numeric_columns
+                    )
+
+                with col2:
+                    second_column = st.selectbox(
+                        "Second Numeric Column",
+                        numeric_columns
+                    )
+
+                operation = st.selectbox(
+                    "Select Operation",
+                    [
+                        "Addition (+)",
+                        "Subtraction (-)",
+                        "Multiplication (*)",
+                        "Division (/)"
+                    ]
+                )
+
+                calculate_submit = st.form_submit_button(
+                    "Create Calculated Column"
+                )
+
+                if calculate_submit:
+
+                    new_name = calculated_column_name.strip()
+
+                    if not new_name:
+                        st.error("Please enter a column name.")
+
+                    elif new_name in df.columns:
+                        st.error("A column with this name already exists.")
+
+                    else:
+
+                        updated_df = st.session_state.df.copy()
+
+                        try:
+
+                            if operation == "Addition (+)":
+                                updated_df[new_name] = (
+                                    updated_df[first_column]
+                                    + updated_df[second_column]
+                                )
+
+                            elif operation == "Subtraction (-)":
+                                updated_df[new_name] = (
+                                    updated_df[first_column]
+                                    - updated_df[second_column]
+                                )
+
+                            elif operation == "Multiplication (*)":
+                                updated_df[new_name] = (
+                                    updated_df[first_column]
+                                    * updated_df[second_column]
+                                )
+
+                            elif operation == "Division (/)":
+                                updated_df[new_name] = (
+                                    updated_df[first_column]
+                                    / updated_df[second_column].replace(
+                                        0, np.nan
+                                    )
+                                )
+
+                            updated_df[new_name] = updated_df[
+                                new_name
+                            ].replace(
+                                [np.inf, -np.inf],
+                                np.nan
+                            )
+
+                            st.session_state.df = updated_df
+
+                            st.success(
+                                f"Calculated column '{new_name}' "
+                                "created successfully!"
+                            )
+
+                            st.rerun()
+
+                        except Exception as e:
+                            st.error(
+                                f"Unable to create calculated column: {e}"
+                            )
+
+        else:
+            st.info(
+                "At least two numeric columns are required "
+                "to create a calculated column."
+            )
+
+        st.divider()
+
+        # 4. Drop Columns
+        st.subheader("4. Remove Unnecessary Columns")
+
+        with st.form("drop_columns_form"):
+
+            columns_to_drop = st.multiselect(
+                "Select Columns to Remove",
+                df.columns.tolist()
+            )
+
+            drop_submit = st.form_submit_button(
+                "Remove Selected Columns"
+            )
+
+            if drop_submit:
+
+                if not columns_to_drop:
+                    st.warning("Please select at least one column.")
+
+                elif len(columns_to_drop) == len(df.columns):
+                    st.error(
+                        "You cannot remove every column from the dataset."
+                    )
+
+                else:
+
+                    updated_df = st.session_state.df.drop(
+                        columns=columns_to_drop
+                    )
+
+                    st.session_state.df = updated_df
+
+                    st.success(
+                        f"{len(columns_to_drop)} column(s) "
+                        "removed successfully!"
+                    )
+
+                    st.rerun()
+
+        st.divider()
+
+        # 5. Transformed Dataset Preview
+        st.subheader("5. Transformed Dataset Preview")
+
+        st.dataframe(
+            st.session_state.df,
+            use_container_width=True
+        )
+
+        st.divider()
+
+        # 6. Download Transformed Dataset
+        st.subheader("6. Export Transformed Dataset")
+
+        transformed_csv = st.session_state.df.to_csv(
+            index=False
+        ).encode("utf-8")
+
+        st.download_button(
+            label="Download Transformed CSV",
+            data=transformed_csv,
+            file_name="datalens_transformed_data.csv",
             mime="text/csv"
         )
 
@@ -1248,7 +1731,10 @@ elif page == "Report Generation":
                 story = []
 
                 story.append(
-                    Paragraph("DataLens - Dataset Analysis Report", styles["Title"])
+                    Paragraph(
+                        "DataLens - Dataset Analysis Report",
+                        styles["Title"]
+                    )
                 )
 
                 story.append(Spacer(1, 15))
