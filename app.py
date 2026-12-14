@@ -1,10 +1,74 @@
-
 import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
 import io
 import json
+
+# --- AI Data Assistant: load the pure-pandas interpreter module
+# (datalens/assistant.py) relative to this file, so the app stays a
+# self-contained runnable pair (app.py + assistant.py) in any directory.
+try:
+    import importlib.util as _ilu
+    import pathlib as _pl
+    _assistant_path = _pl.Path(__file__).resolve().parent / "assistant.py"
+    if _assistant_path.exists():
+        _spec = _ilu.spec_from_file_location(
+            "_datalens_assistant", _assistant_path
+        )
+        _assistant_mod = _ilu.module_from_spec(_spec)
+        _spec.loader.exec_module(_assistant_mod)
+        interpret_query = _assistant_mod.interpret_query
+    else:
+        interpret_query = None
+except Exception:
+    interpret_query = None
+
+# --- Predictive Analytics: load the pure-numpy/pandas helpers module
+# (datalens/predictive.py) next to this file, same self-contained-pair
+# pattern as the assistant loader above.
+try:
+    import importlib.util as _ilu
+    import pathlib as _pl
+    _predictive_path = _pl.Path(__file__).resolve().parent / "predictive.py"
+    if _predictive_path.exists():
+        _pspec = _ilu.spec_from_file_location(
+            "_datalens_predictive", _predictive_path
+        )
+        _pmod = _ilu.module_from_spec(_pspec)
+        _pspec.loader.exec_module(_pmod)
+        forecast_column = _pmod.forecast_column
+        linear_regression = _pmod.linear_regression
+        predict_value = _pmod.predict_value
+        detect_outliers = _pmod.detect_outliers
+        _predictive_ok = True
+    else:
+        _predictive_ok = False
+except Exception:
+    _predictive_ok = False
+
+# --- Cluster Segmentation: load the pure-numpy k-means module
+# (datalens/clustering.py) next to this file, same self-contained-pair
+# pattern as the loaders above.
+try:
+    import importlib.util as _ilu
+    import pathlib as _pl
+    _clustering_path = _pl.Path(__file__).resolve().parent / "clustering.py"
+    if _clustering_path.exists():
+        _cspec = _ilu.spec_from_file_location(
+            "_datalens_clustering", _clustering_path
+        )
+        _cmod = _ilu.module_from_spec(_cspec)
+        _cspec.loader.exec_module(_cmod)
+        cluster_dataframe = _cmod.cluster_dataframe
+        elbow_inertia = _cmod.elbow_inertia
+        suggest_k = _cmod.suggest_k
+        profile_clusters = _cmod.profile_clusters
+        _clustering_ok = True
+    else:
+        _clustering_ok = False
+except Exception:
+    _clustering_ok = False
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
@@ -325,6 +389,19 @@ if "custom_widget_counter" not in st.session_state:
 if "custom_dashboards" not in st.session_state:
     st.session_state.custom_dashboards = {}
 
+if "assistant_result" not in st.session_state:
+    st.session_state.assistant_result = None
+
+if "pred_fc_result" not in st.session_state:
+    st.session_state.pred_fc_result = None
+if "pred_rg_result" not in st.session_state:
+    st.session_state.pred_rg_result = None
+if "pred_ol_result" not in st.session_state:
+    st.session_state.pred_ol_result = None
+
+if "clu_result" not in st.session_state:
+    st.session_state.clu_result = None
+
 
 # PDF Table Helper
 def create_pdf_table(data, column_widths=None):
@@ -453,13 +530,16 @@ with st.sidebar:
             "Outlier Detection",
             "Report Generation",
             "Data Profiling",
-            "Dashboard Builder"
+            "Dashboard Builder",
+            "AI Data Assistant",
+            "Predictive Analytics",
+            "Cluster Segmentation"
         ],
         key="main_navigation"
     )
 
     st.divider()
-    st.caption("Version 1.5.0")
+    st.caption("Version 1.8.0")
 
     st.divider()
     st.subheader("Dataset Workspace")
@@ -5974,6 +6054,509 @@ elif page == "Dashboard Builder":
             st.info(
                 "No widgets yet. Add some above to build your dashboard."
             )
+
+    else:
+        st.info("Upload a dataset from the Dashboard first.")
+
+
+# AI Data Assistant
+elif page == "AI Data Assistant":
+
+    st.title("AI Data Assistant")
+    st.write(
+        "Ask a question about your data in plain English and the assistant "
+        "translates it into a pandas operation - returning a metric, table "
+        "or chart. No external service; everything runs locally on your "
+        "loaded dataset."
+    )
+
+    if st.session_state.df is not None:
+
+        df = st.session_state.df
+
+        if interpret_query is None:
+            st.error(
+                "The assistant interpreter module could not be loaded "
+                "(datalens/assistant.py is missing)."
+            )
+        else:
+
+            with st.expander(
+                "Tips & example questions", expanded=False
+            ):
+
+                st.markdown(
+                    "**Aggregation by group** - "
+                    "`average <numeric> by <category>`, "
+                    "`sum of <numeric> per <category>`"
+                )
+                st.markdown(
+                    "**Simple aggregation** - "
+                    "`average <numeric>`, `max <numeric>`, "
+                    "`median <numeric>`"
+                )
+                st.markdown(
+                    "**Counts** - `count by <category>`, "
+                    "`how many rows`, `how many rows by <category>`"
+                )
+                st.markdown(
+                    "**Ranking** - `top 10 by <numeric>`, "
+                    "`bottom 5 by <numeric>`"
+                )
+                st.markdown(
+                    "**Filter** - `rows where <column> > <value>`, "
+                    "`<column> = <value>`"
+                )
+                st.markdown(
+                    "**Explore** - `distribution of <category>`, "
+                    "`sort by <column>`, `describe`, `correlation`"
+                )
+
+                st.caption(
+                    "Available columns: "
+                    + ", ".join(f"`{c}`" for c in df.columns)
+                )
+
+            with st.form("assistant_form", clear_on_submit=False):
+
+                query = st.text_input(
+                    "Ask a question about your data",
+                    placeholder="e.g. average sales by region",
+                    key="assistant_query_input",
+                )
+                submitted = st.form_submit_button(
+                    "Run query", type="primary"
+                )
+
+            if submitted and query.strip():
+                try:
+                    st.session_state.assistant_result = interpret_query(
+                        query.strip(), df
+                    )
+                except Exception as exc:
+                    st.session_state.assistant_result = {
+                        "intent": "error",
+                        "explanation": f"The query failed: {exc}",
+                        "table": None, "metric": None,
+                        "chart": None, "chart_table": None,
+                    }
+
+            result = st.session_state.get("assistant_result")
+
+            if result:
+
+                st.divider()
+                st.subheader("Result")
+
+                tag = result.get("intent", "unknown")
+                st.caption(f"Interpreted intent: {tag}")
+                st.write(result.get("explanation", ""))
+
+                if result.get("metric") is not None:
+                    st.metric("Result", result["metric"])
+
+                table = result.get("table")
+                if table is not None and not table.empty:
+                    st.dataframe(table, use_container_width=True)
+                    st.download_button(
+                        label="Download result (CSV)",
+                        data=table.to_csv().encode("utf-8"),
+                        file_name="assistant_result.csv",
+                        mime="text/csv",
+                        key="assistant_download_csv",
+                    )
+
+                chart = result.get("chart")
+                ctable = result.get("chart_table")
+                if chart is not None and ctable is not None \
+                        and not ctable.empty:
+                    x_col = ctable.columns[0]
+                    y_col = ctable.columns[1]
+                    if chart == "bar":
+                        fig = px.bar(ctable, x=x_col, y=y_col)
+                    else:
+                        fig = px.pie(ctable, names=x_col, values=y_col)
+                    fig.update_layout(height=380)
+                    st.plotly_chart(fig, use_container_width=True)
+
+    else:
+        st.info("Upload a dataset from the Dashboard first.")
+
+
+# Predictive Analytics
+elif page == "Predictive Analytics":
+
+    st.title("Predictive Analytics")
+    st.write(
+        "Forecast a numeric column, fit a regression between two "
+        "columns, or flag outliers - all computed locally with "
+        "numpy/pandas. No external API; the models are deliberately "
+        "simple (linear / polynomial trend, IQR / z-score), so treat "
+        "them as directional, not certified predictions."
+    )
+
+    if st.session_state.df is not None:
+
+        df = st.session_state.df
+
+        if not _predictive_ok:
+            st.error(
+                "The predictive analytics module could not be loaded "
+                "(datalens/predictive.py is missing)."
+            )
+        else:
+
+            numeric_cols = [
+                c for c in df.columns
+                if pd.to_numeric(df[c], errors="coerce").notna().sum() >= 3
+            ]
+
+            tab_fc, tab_rg, tab_ol = st.tabs(
+                ["Forecast", "Regression", "Outliers"]
+            )
+
+            # ---------------- Forecast ----------------
+            with tab_fc:
+                if len(numeric_cols) == 0:
+                    st.info("No numeric columns with at least 3 values.")
+                else:
+                    fc_col = st.selectbox(
+                        "Column to forecast (row order = time axis)",
+                        numeric_cols, key="pred_fc_col",
+                    )
+                    _fc_labels = {
+                        "linear": "Linear (degree 1)",
+                        "poly2": "Quadratic (degree 2)",
+                        "poly3": "Cubic (degree 3)",
+                        "moving_avg": "Moving average (flat)",
+                    }
+                    fc_method = st.selectbox(
+                        "Trend model",
+                        list(_fc_labels.keys()),
+                        format_func=lambda m: _fc_labels[m],
+                        key="pred_fc_method",
+                    )
+                    fc_h = st.slider(
+                        "Forecast horizon (periods)",
+                        1, 30, 5, key="pred_fc_horizon",
+                    )
+                    if st.button("Run forecast", key="pred_fc_btn",
+                                 type="primary"):
+                        st.session_state.pred_fc_result = forecast_column(
+                            df[fc_col], fc_h, fc_method
+                        )
+                    res = st.session_state.get("pred_fc_result")
+                    if res:
+                        if "error" in res:
+                            st.error(res["error"])
+                        else:
+                            c1, c2, c3 = st.columns(3)
+                            c1.metric("R\u00b2", f"{res['r2']:.3f}")
+                            c2.metric("Residual \u03c3",
+                                      f"{res['residual_std']:.3f}")
+                            c3.metric("Horizon", res["horizon"])
+                            fig = px.line(
+                                res["full"], x="period",
+                                y=["actual", "forecast"],
+                            )
+                            band = res["band"]
+                            fig.add_scatter(
+                                x=band["period"], y=band["upper"],
+                                name="upper band", line_dash="dot",
+                            )
+                            fig.add_scatter(
+                                x=band["period"], y=band["lower"],
+                                name="lower band", line_dash="dot",
+                            )
+                            fig.update_layout(height=420)
+                            st.plotly_chart(fig, use_container_width=True)
+                            st.dataframe(
+                                res["forecast"],
+                                use_container_width=True,
+                            )
+                            st.download_button(
+                                "Download forecast (CSV)",
+                                data=res["forecast"].to_csv()
+                                .encode("utf-8"),
+                                file_name="forecast.csv",
+                                mime="text/csv", key="pred_fc_dl",
+                            )
+
+            # ---------------- Regression ----------------
+            with tab_rg:
+                if len(numeric_cols) < 2:
+                    st.info("Need at least 2 numeric columns.")
+                else:
+                    rg_x = st.selectbox(
+                        "X (predictor)", numeric_cols, key="pred_rg_x",
+                    )
+                    rg_y_idx = 1 if len(numeric_cols) > 1 else 0
+                    rg_y = st.selectbox(
+                        "Y (response)", numeric_cols,
+                        index=rg_y_idx, key="pred_rg_y",
+                    )
+                    if st.button("Fit regression", key="pred_rg_btn",
+                                 type="primary"):
+                        st.session_state.pred_rg_result = (
+                            linear_regression(df, rg_x, rg_y)
+                        )
+                    res = st.session_state.get("pred_rg_result")
+                    if res:
+                        if "error" in res:
+                            st.error(res["error"])
+                        else:
+                            c1, c2, c3, c4 = st.columns(4)
+                            c1.metric("Slope", f"{res['slope']:.3f}")
+                            c2.metric("Intercept",
+                                      f"{res['intercept']:.3f}")
+                            c3.metric("R\u00b2", f"{res['r2']:.3f}")
+                            c4.metric("Rows", res["n"])
+                            fig = px.scatter(
+                                res["scatter"], x=res["x_col"],
+                                y=res["y_col"],
+                            )
+                            fig.add_scatter(
+                                x=res["scatter"][res["x_col"]],
+                                y=res["scatter"]["fitted"],
+                                mode="lines", name="fitted",
+                            )
+                            fig.update_layout(height=420)
+                            st.plotly_chart(fig, use_container_width=True)
+                            x_new = st.number_input(
+                                f"Predict {res['y_col']} for "
+                                f"{res['x_col']} =",
+                                value=float(
+                                    res["scatter"][res["x_col"]].mean()
+                                ),
+                                key="pred_rg_xnew",
+                            )
+                            y_hat = predict_value(res, x_new)
+                            st.metric(
+                                f"Predicted {res['y_col']}",
+                                f"{y_hat:.3f}",
+                            )
+
+            # ---------------- Outliers ----------------
+            with tab_ol:
+                if len(numeric_cols) == 0:
+                    st.info("No numeric columns.")
+                else:
+                    ol_col = st.selectbox(
+                        "Column", numeric_cols, key="pred_ol_col",
+                    )
+                    _ol_labels = {
+                        "iqr": "IQR (1.5\u00d7)",
+                        "zscore": "Z-score (|z|>3)",
+                    }
+                    ol_method = st.selectbox(
+                        "Method",
+                        list(_ol_labels.keys()),
+                        format_func=lambda m: _ol_labels[m],
+                        key="pred_ol_method",
+                    )
+                    if st.button("Detect outliers", key="pred_ol_btn",
+                                 type="primary"):
+                        st.session_state.pred_ol_result = detect_outliers(
+                            df[ol_col], ol_method
+                        )
+                    res = st.session_state.get("pred_ol_result")
+                    if res:
+                        if "error" in res:
+                            st.error(res["error"])
+                        else:
+                            c1, c2, c3 = st.columns(3)
+                            c1.metric("Outliers", res["count"])
+                            c2.metric("Lower bound",
+                                      f"{res['lower']:.3f}")
+                            c3.metric("Upper bound",
+                                      f"{res['upper']:.3f}")
+                            vals = pd.to_numeric(
+                                df[ol_col], errors="coerce"
+                            ).reset_index()
+                            vals.columns = ["row", "value"]
+                            vals["outlier"] = res["mask"].to_numpy()
+                            fig = px.scatter(
+                                vals, x="row", y="value",
+                                color="outlier",
+                                color_discrete_map={
+                                    True: "crimson", False: "steelblue",
+                                },
+                            )
+                            fig.add_hline(y=res["lower"], line_dash="dot")
+                            fig.add_hline(y=res["upper"], line_dash="dot")
+                            fig.update_layout(height=420)
+                            st.plotly_chart(fig, use_container_width=True)
+                            if res["count"] > 0:
+                                flagged_df = df.loc[res["mask"]]
+                                st.dataframe(
+                                    flagged_df, use_container_width=True
+                                )
+                                st.download_button(
+                                    "Download flagged rows (CSV)",
+                                    data=flagged_df.to_csv()
+                                    .encode("utf-8"),
+                                    file_name="outliers.csv",
+                                    mime="text/csv", key="pred_ol_dl",
+                                )
+                            else:
+                                st.success("No outliers detected.")
+
+    else:
+        st.info("Upload a dataset from the Dashboard first.")
+
+
+# Cluster Segmentation
+elif page == "Cluster Segmentation":
+
+    st.title("Cluster Segmentation")
+    st.write(
+        "Group rows with similar values using k-means clustering. "
+        "Pick the numeric columns to cluster on, choose how many "
+        "clusters (k), and the page fits them locally with numpy - "
+        "no sklearn, no external API. An elbow chart suggests a value "
+        "of k; results show a colored scatter, the cluster centers, "
+        "and a per-cluster profile."
+    )
+
+    if st.session_state.df is not None:
+
+        df = st.session_state.df
+
+        if not _clustering_ok:
+            st.error(
+                "The clustering module could not be loaded "
+                "(datalens/clustering.py is missing)."
+            )
+        else:
+
+            numeric_cols = [
+                c for c in df.columns
+                if pd.to_numeric(df[c], errors="coerce").notna().sum() >= 2
+            ]
+            if len(numeric_cols) < 2:
+                st.info("Need at least 2 numeric columns to cluster.")
+            else:
+
+                sel = st.multiselect(
+                    "Columns to cluster on",
+                    numeric_cols,
+                    default=numeric_cols[:2],
+                    key="clu_cols",
+                )
+                standardize_on = st.checkbox(
+                    "Standardize columns before clustering "
+                    "(recommended when scales differ)",
+                    value=True, key="clu_std",
+                )
+
+                if len(sel) >= 2:
+
+                    sub = (df[sel].apply(pd.to_numeric,
+                                         errors="coerce").dropna())
+                    k_cap = min(10, max(2, len(sub)))
+                    X = sub.to_numpy(dtype=float)
+
+                    sk = suggest_k(X, k_max=k_cap)
+                    curve = sk["curve"]
+                    curve_map = dict(curve)
+                    suggested = max(2, min(sk["suggested"], k_cap))
+
+                    elbow_df = pd.DataFrame(
+                        curve, columns=["k", "inertia"]
+                    )
+                    fig_el = px.line(
+                        elbow_df, x="k", y="inertia",
+                        markers=True, title="Elbow: inertia vs k",
+                    )
+                    fig_el.add_scatter(
+                        x=[suggested], y=[curve_map.get(suggested)],
+                        mode="markers",
+                        marker=dict(size=14, color="crimson",
+                                    symbol="x"),
+                        name="suggested k",
+                    )
+                    fig_el.update_layout(height=320)
+                    st.plotly_chart(fig_el, use_container_width=True)
+                    st.caption(
+                        f"Suggested k = {suggested} "
+                        f"(elbow of the inertia curve)."
+                    )
+
+                    k_val = st.slider(
+                        "Number of clusters (k)",
+                        2, k_cap, suggested, key="clu_k",
+                    )
+
+                    if st.button("Run clustering", key="clu_btn",
+                                 type="primary"):
+                        st.session_state.clu_result = cluster_dataframe(
+                            df, sel, k_val,
+                            standardize=standardize_on,
+                        )
+                    res = st.session_state.get("clu_result")
+                    if res:
+                        if "error" in res:
+                            st.error(res["error"])
+                        else:
+                            c1, c2, c3 = st.columns(3)
+                            c1.metric("Clusters", res["k"])
+                            c2.metric("Rows used", res["rows_used"])
+                            c3.metric("Dropped", res["dropped"])
+
+                            plot_df = df.loc[res["row_index"]].copy()
+                            plot_df["_cluster"] = [
+                                "Cluster %d" % (l + 1)
+                                for l in res["labels"]
+                            ]
+                            x_col, y_col = sel[0], sel[1]
+                            fig = px.scatter(
+                                plot_df, x=x_col, y=y_col,
+                                color="_cluster",
+                                title=f"Clusters on {x_col} vs {y_col}"
+                                + (" (clustering on all selected)"
+                                   if len(sel) > 2 else ""),
+                            )
+                            centers = res["centers"]
+                            fig.add_scatter(
+                                x=centers[:, 0], y=centers[:, 1],
+                                mode="markers",
+                                marker=dict(size=14, color="black",
+                                            symbol="x"),
+                                name="centers",
+                            )
+                            fig.update_layout(height=440)
+                            st.plotly_chart(fig, use_container_width=True)
+                            if len(sel) > 2:
+                                st.caption(
+                                    "Clustering used all %d selected "
+                                    "columns; the scatter shows the "
+                                    "first two." % len(sel)
+                                )
+
+                            sub_clean = (df.loc[res["row_index"]][sel]
+                                         .apply(pd.to_numeric,
+                                                errors="coerce"))
+                            prof = profile_clusters(
+                                sub_clean, sel, res["labels"],
+                            )
+                            st.subheader("Cluster profile")
+                            st.dataframe(
+                                prof, use_container_width=True
+                            )
+
+                            labeled = df.copy()
+                            labeled["cluster"] = np.nan
+                            labeled.loc[res["row_index"], "cluster"] = (
+                                res["labels"] + 1
+                            )
+                            st.download_button(
+                                "Download dataset + cluster labels (CSV)",
+                                data=labeled.to_csv().encode("utf-8"),
+                                file_name="clustered.csv",
+                                mime="text/csv", key="clu_dl",
+                            )
+                else:
+                    st.info("Select at least 2 columns to cluster.")
 
     else:
         st.info("Upload a dataset from the Dashboard first.")
