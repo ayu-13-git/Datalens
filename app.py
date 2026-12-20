@@ -5,6 +5,11 @@ import plotly.express as px
 import io
 import json
 
+try:
+    from styling import diverging_heatmap_css
+except ImportError:  # package-style import (tests / module execution)
+    from datalens.styling import diverging_heatmap_css
+
 # --- AI Data Assistant: load the pure-pandas interpreter module
 # (datalens/assistant.py) relative to this file, so the app stays a
 # self-contained runnable pair (app.py + assistant.py) in any directory.
@@ -70,6 +75,49 @@ try:
 except Exception:
     _clustering_ok = False
 
+# --- Dimensionality Reduction: load the pure-numpy PCA module
+# (datalens/pca.py) next to this file, same self-contained-pair
+# pattern as the loaders above.
+try:
+    import importlib.util as _ilu
+    import pathlib as _pl
+    _pca_path = _pl.Path(__file__).resolve().parent / "pca.py"
+    if _pca_path.exists():
+        _pspec = _ilu.spec_from_file_location("_datalens_pca", _pca_path)
+        _pmod = _ilu.module_from_spec(_pspec)
+        _pspec.loader.exec_module(_pmod)
+        pca_dataframe = _pmod.pca_dataframe
+        pca_transform = _pmod.pca_transform
+        explained_variance_table = _pmod.explained_variance_table
+        loadings_table = _pmod.loadings_table
+        _pca_ok = True
+    else:
+        _pca_ok = False
+except Exception:
+    _pca_ok = False
+
+# --- Scenario Lab: load the pure-python safe-formula module
+# (datalens/scenario.py) next to this file, same self-contained-pair
+# pattern as the loaders above.
+try:
+    import importlib.util as _ilu
+    import pathlib as _pl
+    _scenario_path = _pl.Path(__file__).resolve().parent / "scenario.py"
+    if _scenario_path.exists():
+        _sspec = _ilu.spec_from_file_location("_datalens_scenario",
+                                              _scenario_path)
+        _smod = _ilu.module_from_spec(_sspec)
+        _sspec.loader.exec_module(_smod)
+        validate_formula = _smod.validate_formula
+        evaluate_formula = _smod.evaluate_formula
+        run_scenario = _smod.run_scenario
+        scenario_summary = _smod.scenario_summary
+        _scenario_ok = True
+    else:
+        _scenario_ok = False
+except Exception:
+    _scenario_ok = False
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
@@ -87,7 +135,7 @@ from reportlab.platypus import (
 # Page configuration
 st.set_page_config(
     page_title="DataLens",
-    page_icon="📊",
+    page_icon="🔍",
     layout="wide"
 )
 
@@ -361,6 +409,175 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
+# Wave 11 design system: brand palette, dark cosmic sidebar, card widgets.
+# Pure CSS - no JS, no external fonts/assets (keeps the app self-contained).
+st.markdown("""
+<style>
+    :root {
+        --primary-color: #14b8a6;
+        --dl-teal: #38e0af;
+        --dl-blue: #7dd3fc;
+        --dl-violet: #a78bfa;
+        --dl-sidebar-bg1: #0b1020;
+        --dl-sidebar-bg2: #101b3a;
+        --dl-sidebar-ink: #dbe6ff;
+        --dl-sidebar-mut: #8fa3c8;
+    }
+
+    /* ---- scrollbar ---- */
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+        background: rgba(125, 211, 252, 0.35);
+        border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(125, 211, 252, 0.55); }
+
+    /* ---- dark cosmic sidebar ---- */
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg,
+            var(--dl-sidebar-bg1) 0%, var(--dl-sidebar-bg2) 100%) !important;
+        border-right: 1px solid rgba(125, 211, 252, 0.18) !important;
+    }
+    [data-testid="stSidebar"] label p,
+    [data-testid="stSidebar"] [data-testid="stRadio"] label p {
+        color: var(--dl-sidebar-ink) !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:hover p {
+        color: var(--dl-blue) !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) p {
+        color: var(--dl-teal) !important;
+        font-weight: 600;
+    }
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+        color: var(--dl-sidebar-mut) !important;
+    }
+    [data-testid="stSidebar"] hr {
+        border-color: rgba(125, 211, 252, 0.22) !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stSubHeader"],
+    [data-testid="stSidebar"] [data-testid="stSubHeader"] p {
+        color: #eaf1ff !important;
+    }
+    [data-testid="stSidebar"] [data-baseweb="select"] > div {
+        background-color: rgba(125, 211, 252, 0.07);
+        border-color: rgba(125, 211, 252, 0.3) !important;
+        border-radius: 8px;
+        color: var(--dl-sidebar-ink) !important;
+    }
+    [data-testid="stSidebar"] [data-baseweb="input"] > div {
+        background-color: rgba(125, 211, 252, 0.07);
+        border-color: rgba(125, 211, 252, 0.3) !important;
+        border-radius: 8px;
+        color: var(--dl-sidebar-ink) !important;
+    }
+    [data-testid="stSidebar"] .stButton > button {
+        background: rgba(125, 211, 252, 0.08);
+        border-color: rgba(125, 211, 252, 0.3);
+        color: var(--dl-sidebar-ink);
+    }
+    [data-testid="stSidebar"] .stButton > button:hover {
+        background: rgba(125, 211, 252, 0.16);
+        border-color: var(--dl-blue);
+        color: #ffffff;
+    }
+    [data-testid="stSidebar"] ::-webkit-scrollbar-thumb {
+        background: rgba(125, 211, 252, 0.25);
+    }
+
+    /* ---- logo lockup ---- */
+    .dl-logo { display: flex; align-items: center; gap: 10px; }
+    .dl-logo-mark { flex: 0 0 auto; }
+    .dl-logo-name {
+        display: block;
+        font-size: 1.35rem;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+        color: #f2f6ff;
+    }
+    .dl-logo-name b {
+        background: linear-gradient(90deg, var(--dl-teal), var(--dl-blue),
+                    var(--dl-violet));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        -webkit-text-fill-color: transparent;
+    }
+    .dl-logo-tag {
+        display: block;
+        font-size: 0.68rem;
+        letter-spacing: 0.02em;
+        color: var(--dl-sidebar-mut);
+        margin-top: 2px;
+    }
+    .dl-logo-mark { transition: filter 0.25s ease; }
+    .dl-logo:hover .dl-logo-mark {
+        filter: drop-shadow(0 0 7px rgba(56, 224, 175, 0.55));
+    }
+
+    /* ---- buttons ---- */
+    .stButton > button {
+        border-radius: 10px;
+        transition: transform 0.16s ease, box-shadow 0.16s ease,
+                    filter 0.16s ease, border-color 0.16s ease;
+    }
+    .stButton > button:hover { transform: translateY(-1px); }
+    button[kind="primary"] {
+        background: linear-gradient(135deg, #0ea5e9, #8b5cf6) !important;
+        border: none !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 8px rgba(139, 92, 246, 0.22);
+    }
+    button[kind="primary"]:hover {
+        filter: brightness(1.09);
+        box-shadow: 0 6px 18px rgba(139, 92, 246, 0.32);
+    }
+
+    /* ---- card-ified widgets ---- */
+    [data-testid="stMetric"] {
+        background: var(--secondary-background-color);
+        border: 1px solid var(--border-color);
+        border-radius: 14px;
+        padding: 14px 18px;
+        box-shadow: 0 1px 3px rgba(16, 24, 40, 0.05);
+    }
+    [data-testid="stExpander"] {
+        border: 1px solid var(--border-color) !important;
+        border-radius: 12px !important;
+        background: var(--secondary-background-color);
+        overflow: hidden;
+    }
+    [data-testid="stDataFrame"] {
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    [data-testid="stFileUploaderDropzone"] {
+        border: 1.5px dashed rgba(125, 211, 252, 0.55) !important;
+        border-radius: 14px !important;
+        background: var(--secondary-background-color) !important;
+    }
+    [data-testid="stAlert"] { border-radius: 12px; }
+    [data-testid="stJson"], pre, code { border-radius: 8px; }
+    [data-testid="stSlider"] [role="slider"] {
+        background-color: var(--dl-teal) !important;
+        border-color: var(--dl-teal) !important;
+        box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.15);
+    }
+    [data-testid="stSliderThumbValue"],
+    [data-testid="stSlider"] [role="slider"] + div {
+        color: var(--dl-teal) !important;
+    }
+    :focus-visible {
+        outline: 2px solid rgba(56, 224, 175, 0.6) !important;
+        outline-offset: 2px;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+
 # Session State
 if "df" not in st.session_state:
     st.session_state.df = None
@@ -401,6 +618,12 @@ if "pred_ol_result" not in st.session_state:
 
 if "clu_result" not in st.session_state:
     st.session_state.clu_result = None
+
+if "pca_result" not in st.session_state:
+    st.session_state.pca_result = None
+
+if "scn_result" not in st.session_state:
+    st.session_state.scn_result = None
 
 
 # PDF Table Helper
@@ -511,8 +734,40 @@ def _build_sample_df(key):
 # Sidebar
 with st.sidebar:
 
-    st.title("📊 DataLens")
-    st.caption("Multi-format Data Analysis Platform")
+    # Brand lockup: inline SVG mark (lens ring + ascending bars) with a
+    # gradient wordmark. Pure SVG/CSS, no external assets.
+    st.markdown("""
+    <div class="dl-logo">
+        <svg class="dl-logo-mark" width="36" height="36" viewBox="0 0 64 64"
+             fill="none" xmlns="http://www.w3.org/2000/svg" role="img"
+             aria-label="DataLens logo">
+            <defs>
+                <linearGradient id="dlg-brand" x1="8" y1="56" x2="56" y2="8"
+                                gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#38e0af"/>
+                    <stop offset="0.55" stop-color="#7dd3fc"/>
+                    <stop offset="1" stop-color="#a78bfa"/>
+                </linearGradient>
+            </defs>
+            <circle cx="32" cy="32" r="25" fill="rgba(125,211,252,0.08)"
+                    stroke="url(#dlg-brand)" stroke-width="4"
+                    stroke-linecap="round" stroke-dasharray="132 25"
+                    transform="rotate(74 32 32)"/>
+            <path d="M49.5 49.5 L57.5 57.5" stroke="url(#dlg-brand)"
+                  stroke-width="5" stroke-linecap="round"/>
+            <rect x="18" y="31" width="8" height="15" rx="3.5"
+                  fill="#38e0af"/>
+            <rect x="28" y="24" width="8" height="22" rx="3.5"
+                  fill="#7dd3fc"/>
+            <rect x="38" y="17" width="8" height="29" rx="3.5"
+                  fill="#a78bfa"/>
+        </svg>
+        <div class="dl-logo-word">
+            <span class="dl-logo-name">Data<b>Lens</b></span>
+            <span class="dl-logo-tag">Multi-format Data Analysis Platform</span>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
     st.divider()
 
     page = st.radio(
@@ -533,13 +788,15 @@ with st.sidebar:
             "Dashboard Builder",
             "AI Data Assistant",
             "Predictive Analytics",
-            "Cluster Segmentation"
+            "Cluster Segmentation",
+            "Dimensionality Reduction",
+            "Scenario Lab"
         ],
         key="main_navigation"
     )
 
     st.divider()
-    st.caption("Version 1.8.0")
+    st.caption("Version 1.12.1")
 
     st.divider()
     st.subheader("Dataset Workspace")
@@ -655,15 +912,239 @@ if page == "Dashboard":
     </style>
     """, unsafe_allow_html=True)
 
-    st.markdown(
-        '<p class="main-title">Welcome to DataLens</p>',
-        unsafe_allow_html=True
-    )
+    # --- Welcome hero: pure-CSS 3D scene (no JS, no external assets) ---
+    st.markdown("""
+    <style>
+        .dl-hero {
+            position: relative;
+            overflow: hidden;
+            border-radius: 18px;
+            padding: clamp(1.4rem, 4vw, 2.8rem);
+            background: linear-gradient(135deg, #0b1020 0%, #101b3a 45%,
+                        #141034 75%, #0b1020 100%);
+            background-size: 220% 220%;
+            animation: dl-gradient 14s ease infinite;
+            box-shadow: 0 10px 40px rgba(16, 24, 40, 0.18);
+        }
+        @keyframes dl-gradient {
+            0%   { background-position: 0% 50%; }
+            50%  { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
 
-    st.markdown(
-        '<p class="subtitle">Explore, clean and visualize your data.</p>',
-        unsafe_allow_html=True
-    )
+        .dl-scene {
+            position: relative;
+            height: clamp(180px, 26vw, 260px);
+            perspective: 900px;
+            perspective-origin: 50% 42%;
+        }
+
+        /* rotating cube */
+        .dl-cube {
+            position: absolute;
+            left: 50%;
+            top: 44%;
+            width: 100px;
+            height: 100px;
+            margin: -50px 0 0 -50px;
+            transform-style: preserve-3d;
+            animation: dl-spin 16s linear infinite;
+        }
+        .dl-cube .f {
+            position: absolute;
+            inset: 0;
+            border: 1.5px solid rgba(56, 224, 175, 0.75);
+            background: rgba(56, 224, 175, 0.07);
+            box-shadow: inset 0 0 18px rgba(56, 224, 175, 0.12);
+        }
+        .dl-cube .f1 { transform: translateZ(50px); }
+        .dl-cube .f2 { transform: rotateY(180deg) translateZ(50px); }
+        .dl-cube .f3 { transform: rotateY(90deg) translateZ(50px); }
+        .dl-cube .f4 { transform: rotateY(-90deg) translateZ(50px); }
+        .dl-cube .f5 { transform: rotateX(90deg) translateZ(50px); }
+        .dl-cube .f6 { transform: rotateX(-90deg) translateZ(50px); }
+        @keyframes dl-spin {
+            from { transform: rotateX(-22deg) rotateY(0deg); }
+            to   { transform: rotateX(-22deg) rotateY(360deg); }
+        }
+
+        /* orbit rings with satellite dots */
+        .dl-ring {
+            position: absolute;
+            left: 50%;
+            top: 44%;
+            border-radius: 50%;
+        }
+        .dl-ring.r1 {
+            width: 220px;
+            height: 220px;
+            margin: -110px 0 0 -110px;
+            border: 1.5px dashed rgba(125, 211, 252, 0.5);
+            animation: dl-orbit-a 11s linear infinite;
+        }
+        .dl-ring.r2 {
+            width: 310px;
+            height: 310px;
+            margin: -155px 0 0 -155px;
+            border: 1px solid rgba(167, 139, 250, 0.35);
+            animation: dl-orbit-b 19s linear infinite;
+        }
+        .dl-ring.r3 {
+            width: 170px;
+            height: 170px;
+            margin: -85px 0 0 -85px;
+            border: 1px solid rgba(56, 224, 175, 0.4);
+            animation: dl-orbit-c 8s linear infinite;
+        }
+        @keyframes dl-orbit-a {
+            from { transform: rotateX(72deg) rotateZ(0deg); }
+            to   { transform: rotateX(72deg) rotateZ(360deg); }
+        }
+        @keyframes dl-orbit-b {
+            from { transform: rotateX(78deg) rotateZ(360deg); }
+            to   { transform: rotateX(78deg) rotateZ(0deg); }
+        }
+        @keyframes dl-orbit-c {
+            from { transform: rotateY(64deg) rotateZ(0deg); }
+            to   { transform: rotateY(64deg) rotateZ(360deg); }
+        }
+        .dl-ring .sat {
+            position: absolute;
+            top: -5px;
+            left: calc(50% - 5px);
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .dl-ring .s1 { background: #7dd3fc; box-shadow: 0 0 12px #7dd3fc; }
+        .dl-ring .s2 { background: #a78bfa; box-shadow: 0 0 12px #a78bfa; }
+
+        /* drifting particles */
+        .dl-dot {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(167, 139, 250, 0.75);
+            animation: dl-float 7s ease-in-out infinite alternate;
+        }
+        .dl-dot.d1 { width: 6px; height: 6px; left: 14%; top: 24%; }
+        .dl-dot.d2 { width: 4px; height: 4px; left: 24%; top: 64%; animation-duration: 5.5s; }
+        .dl-dot.d3 { width: 8px; height: 8px; left: 33%; top: 18%; animation-duration: 8.5s; animation-delay: -2s; background: rgba(125, 211, 252, 0.7); }
+        .dl-dot.d4 { width: 5px; height: 5px; left: 68%; top: 30%; animation-delay: -3.5s; }
+        .dl-dot.d5 { width: 7px; height: 7px; left: 78%; top: 62%; animation-duration: 6.2s; animation-delay: -1.2s; background: rgba(56, 224, 175, 0.7); }
+        .dl-dot.d6 { width: 4px; height: 4px; left: 88%; top: 22%; animation-duration: 9s; animation-delay: -4s; }
+        @keyframes dl-float {
+            from { transform: translateY(0); opacity: 0.4; }
+            to   { transform: translateY(-26px); opacity: 0.95; }
+        }
+
+        /* mini equalizer of data bars */
+        .dl-bars {
+            position: absolute;
+            left: 6%;
+            bottom: 4%;
+            display: flex;
+            align-items: flex-end;
+            gap: 6px;
+            height: 70px;
+        }
+        .dl-bars span {
+            width: 10px;
+            border-radius: 4px 4px 2px 2px;
+            background: linear-gradient(180deg, #7dd3fc, #38e0af);
+            opacity: 0.85;
+            transform-origin: bottom;
+            animation: dl-bar 1.6s ease-in-out infinite;
+        }
+        .dl-bars span:nth-child(1) { height: 42%; animation-delay: 0s; }
+        .dl-bars span:nth-child(2) { height: 68%; animation-delay: 0.15s; }
+        .dl-bars span:nth-child(3) { height: 30%; animation-delay: 0.3s; }
+        .dl-bars span:nth-child(4) { height: 88%; animation-delay: 0.45s; }
+        .dl-bars span:nth-child(5) { height: 55%; animation-delay: 0.6s; }
+        .dl-bars span:nth-child(6) { height: 74%; animation-delay: 0.75s; }
+        .dl-bars span:nth-child(7) { height: 48%; animation-delay: 0.9s; }
+        @keyframes dl-bar {
+            0%, 100% { transform: scaleY(0.35); }
+            50%      { transform: scaleY(1); }
+        }
+
+        /* headline */
+        .dl-hero-title {
+            font-size: clamp(1.8rem, 4.6vw, 3rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin: 6px 0 8px;
+            background: linear-gradient(90deg, #7dd3fc, #38e0af, #a78bfa, #7dd3fc);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+            animation: dl-shine 7s linear infinite;
+        }
+        @keyframes dl-shine {
+            to { background-position: 200% center; }
+        }
+        .dl-hero-sub {
+            color: #9fb3d9;
+            font-size: clamp(0.95rem, 2vw, 1.05rem);
+            margin: 0 0 14px;
+        }
+        .dl-hero-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+        .dl-badge {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #c7d7f5;
+            border: 1px solid rgba(125, 211, 252, 0.35);
+            background: rgba(125, 211, 252, 0.08);
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+
+        @media (max-width: 640px) {
+            .dl-bars { display: none; }
+            .dl-ring.r2 { display: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .dl-hero, .dl-cube, .dl-ring, .dl-ring .sat,
+            .dl-bars span, .dl-dot, .dl-hero-title {
+                animation: none !important;
+            }
+        }
+    </style>
+    <div class="dl-hero">
+        <div class="dl-scene">
+            <span class="dl-dot d1"></span>
+            <span class="dl-dot d2"></span>
+            <span class="dl-dot d3"></span>
+            <span class="dl-dot d4"></span>
+            <span class="dl-dot d5"></span>
+            <span class="dl-dot d6"></span>
+            <div class="dl-ring r1"><span class="sat s1"></span></div>
+            <div class="dl-ring r2"><span class="sat s2"></span></div>
+            <div class="dl-ring r3"></div>
+            <div class="dl-cube">
+                <div class="f f1"></div>
+                <div class="f f2"></div>
+                <div class="f f3"></div>
+                <div class="f f4"></div>
+                <div class="f f5"></div>
+                <div class="f f6"></div>
+            </div>
+            <div class="dl-bars">
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+        <h1 class="dl-hero-title">Welcome to DataLens</h1>
+        <p class="dl-hero-sub">Explore, clean, visualize and stress-test
+        your data — every tool runs locally on your machine.</p>
+        <div class="dl-hero-badges">
+            <span class="dl-badge">3D animated welcome</span>
+            <span class="dl-badge">No external API</span>
+            <span class="dl-badge">Pure numpy &amp; pandas</span>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
     st.divider()
 
@@ -4283,8 +4764,9 @@ elif page == "Correlation Analysis":
                 st.subheader("3. Correlation Matrix")
 
                 st.dataframe(
-                    correlation_matrix.style.format("{:.3f}").background_gradient(
-                        cmap="RdBu_r",
+                    correlation_matrix.style.format("{:.3f}").apply(
+                        diverging_heatmap_css,
+                        axis=None,
                         vmin=-1,
                         vmax=1
                     ),
@@ -6461,31 +6943,44 @@ elif page == "Cluster Segmentation":
                     curve_map = dict(curve)
                     suggested = max(2, min(sk["suggested"], k_cap))
 
-                    elbow_df = pd.DataFrame(
-                        curve, columns=["k", "inertia"]
-                    )
-                    fig_el = px.line(
-                        elbow_df, x="k", y="inertia",
-                        markers=True, title="Elbow: inertia vs k",
-                    )
-                    fig_el.add_scatter(
-                        x=[suggested], y=[curve_map.get(suggested)],
-                        mode="markers",
-                        marker=dict(size=14, color="crimson",
-                                    symbol="x"),
-                        name="suggested k",
-                    )
-                    fig_el.update_layout(height=320)
-                    st.plotly_chart(fig_el, use_container_width=True)
-                    st.caption(
-                        f"Suggested k = {suggested} "
-                        f"(elbow of the inertia curve)."
-                    )
+                    if curve:
+                        elbow_df = pd.DataFrame(
+                            curve, columns=["k", "inertia"]
+                        )
+                        fig_el = px.line(
+                            elbow_df, x="k", y="inertia",
+                            markers=True, title="Elbow: inertia vs k",
+                        )
+                        fig_el.add_scatter(
+                            x=[suggested], y=[curve_map.get(suggested)],
+                            mode="markers",
+                            marker=dict(size=14, color="crimson",
+                                        symbol="x"),
+                            name="suggested k",
+                        )
+                        fig_el.update_layout(height=320)
+                        st.plotly_chart(fig_el, use_container_width=True)
+                        st.caption(
+                            f"Suggested k = {suggested} "
+                            f"(elbow of the inertia curve)."
+                        )
+                    else:
+                        st.info(
+                            "Not enough usable rows in the selected "
+                            "columns for an elbow chart."
+                        )
 
-                    k_val = st.slider(
-                        "Number of clusters (k)",
-                        2, k_cap, suggested, key="clu_k",
-                    )
+                    if k_cap > 2:
+                        k_val = st.slider(
+                            "Number of clusters (k)",
+                            2, k_cap, suggested, key="clu_k",
+                        )
+                    else:
+                        k_val = 2
+                        st.caption(
+                            "Number of clusters (k): 2 (needs more "
+                            "usable rows to explore larger k)."
+                        )
 
                     if st.button("Run clustering", key="clu_btn",
                                  type="primary"):
@@ -6557,6 +7052,350 @@ elif page == "Cluster Segmentation":
                             )
                 else:
                     st.info("Select at least 2 columns to cluster.")
+
+    else:
+        st.info("Upload a dataset from the Dashboard first.")
+
+
+# Dimensionality Reduction
+elif page == "Dimensionality Reduction":
+
+    st.title("Dimensionality Reduction")
+    st.write(
+        "Project many numeric columns onto a few principal components "
+        "with PCA (eigendecomposition of the covariance matrix, pure "
+        "numpy - no sklearn, no external API). Standardization is "
+        "recommended when scales differ. The page shows a scree chart "
+        "with the cumulative share of variance, a PC1 vs PC2 scatter "
+        "(optionally colored by a low-cardinality column), the "
+        "explained-variance table, and the component loadings."
+    )
+
+    if st.session_state.df is not None:
+
+        df = st.session_state.df
+
+        if not _pca_ok:
+            st.error(
+                "The PCA module could not be loaded "
+                "(datalens/pca.py is missing)."
+            )
+        else:
+
+            numeric_cols = [
+                c for c in df.columns
+                if pd.to_numeric(df[c], errors="coerce").notna().sum() >= 2
+            ]
+            if len(numeric_cols) < 2:
+                st.info("Need at least 2 numeric columns.")
+            else:
+
+                sel = st.multiselect(
+                    "Columns to include",
+                    numeric_cols,
+                    default=numeric_cols[:min(4, len(numeric_cols))],
+                    key="pca_cols",
+                )
+                standardize_on = st.checkbox(
+                    "Standardize columns before PCA (recommended)",
+                    value=True, key="pca_std",
+                )
+
+                if len(sel) >= 2:
+
+                    n_cap = min(len(sel), 10)
+                    if n_cap > 2:
+                        n_comp = st.slider(
+                            "Number of components", 2, n_cap,
+                            min(2, n_cap), key="pca_k",
+                        )
+                    else:
+                        n_comp = 2
+                        st.caption(
+                            "Number of components: 2 (select more "
+                            "columns to explore further components)."
+                        )
+
+                    low_card = [
+                        c for c in df.columns
+                        if c not in sel
+                        and df[c].nunique(dropna=True) <= 20
+                    ]
+                    color_col = st.selectbox(
+                        "Color scatter by (optional)",
+                        ["(none)"] + low_card,
+                        key="pca_color",
+                    )
+
+                    if st.button("Run PCA", key="pca_btn",
+                                 type="primary"):
+                        st.session_state.pca_result = pca_dataframe(
+                            df, sel, n_comp,
+                            standardize=standardize_on,
+                        )
+                    res = st.session_state.get("pca_result")
+                    if res:
+                        if "error" in res:
+                            st.error(res["error"])
+                        else:
+                            fit = res["fit"]
+                            evr_sum = float(
+                                np.sum(fit["explained_variance_ratio"])
+                            )
+                            c1, c2, c3 = st.columns(3)
+                            c1.metric("Rows used", res["rows_used"])
+                            c2.metric("Dropped", res["dropped"])
+                            c3.metric("Variance explained",
+                                      f"{evr_sum:.1%}")
+
+                            # scree: bars = per-component ratio,
+                            # line = cumulative share
+                            ev_tbl = explained_variance_table(fit)
+                            fig_ev = px.bar(
+                                ev_tbl, x="component", y="ratio",
+                                title="Scree: variance explained "
+                                      "per component",
+                            )
+                            fig_ev.add_scatter(
+                                x=ev_tbl["component"],
+                                y=ev_tbl["cumulative"],
+                                mode="lines+markers",
+                                name="cumulative",
+                            )
+                            fig_ev.update_layout(height=320)
+                            st.plotly_chart(
+                                fig_ev, use_container_width=True
+                            )
+
+                            # PC1 vs PC2 scatter
+                            plot_df = res["scores_df"].copy()
+                            if color_col != "(none)":
+                                plot_df["_color"] = df.loc[
+                                    res["row_index"], color_col
+                                ].to_numpy()
+                                fig = px.scatter(
+                                    plot_df, x="PC1", y="PC2",
+                                    color="_color",
+                                    title="PC1 vs PC2 "
+                                          f"(colored by {color_col})",
+                                )
+                            else:
+                                fig = px.scatter(
+                                    plot_df, x="PC1", y="PC2",
+                                    title="PC1 vs PC2",
+                                )
+                            fig.update_layout(height=440)
+                            st.plotly_chart(
+                                fig, use_container_width=True
+                            )
+
+                            st.subheader("Explained variance")
+                            st.dataframe(
+                                ev_tbl, use_container_width=True
+                            )
+
+                            st.subheader(
+                                "Loadings (column weights per component)"
+                            )
+                            st.caption(
+                                "Each value is the coordinate (weight) "
+                                "of a column on that principal axis; a "
+                                "larger absolute weight means the column "
+                                "drives that component. Loadings live in "
+                                + ("standardized" if res["standardized"]
+                                   else "original")
+                                + " space."
+                            )
+                            st.dataframe(
+                                loadings_table(fit, sel),
+                                use_container_width=True,
+                            )
+
+                            export = df.loc[res["row_index"], sel].copy()
+                            for pc_col in res["scores_df"].columns:
+                                export[pc_col] = (
+                                    res["scores_df"][pc_col].to_numpy()
+                                )
+                            if color_col != "(none)":
+                                export[color_col] = df.loc[
+                                    res["row_index"], color_col
+                                ].to_numpy()
+                            st.download_button(
+                                "Download PCA scores (CSV)",
+                                data=export.to_csv().encode("utf-8"),
+                                file_name="pca_scores.csv",
+                                mime="text/csv", key="pca_dl",
+                            )
+                else:
+                    st.info("Select at least 2 columns.")
+
+    else:
+        st.info("Upload a dataset from the Dashboard first.")
+
+
+# Scenario Lab
+elif page == "Scenario Lab":
+
+    st.title("Scenario Lab")
+    st.write(
+        "Define a what-if formula over your dataset's columns (for "
+        "example `price * qty - cost` or `(price - cost) / price * "
+        "100`), then shift any used column by a percentage and see how "
+        "the result moves. Formulas run through a safe arithmetic "
+        "interpreter (no eval, no external API) supporting `+ - * / "
+        "// % **`, parentheses, numbers, column names, and "
+        "`abs/min/max/round`."
+    )
+
+    if st.session_state.df is not None:
+
+        df = st.session_state.df
+
+        if not _scenario_ok:
+            st.error(
+                "The scenario module could not be loaded "
+                "(datalens/scenario.py is missing)."
+            )
+        else:
+
+            numeric_cols = [
+                c for c in df.columns
+                if pd.to_numeric(df[c], errors="coerce").notna().sum() >= 1
+            ]
+            if not numeric_cols:
+                st.info("Need at least 1 numeric column.")
+            else:
+
+                default_formula = (
+                    f"{numeric_cols[0]} * {numeric_cols[1]}"
+                    if len(numeric_cols) >= 2
+                    else f"{numeric_cols[0]} * 2"
+                )
+                formula = st.text_input(
+                    "Formula",
+                    value=default_formula,
+                    key="scn_formula",
+                )
+                with st.expander("Formula syntax help"):
+                    st.write(
+                        "Operators: `+ - * / // % **`, unary minus, "
+                        "parentheses, normal precedence. Plain numbers "
+                        "and column names are allowed, plus `abs(x)`, "
+                        "`min(a, b)`, `max(a, b)` and `round(x, n)`. "
+                        "Example: `(price - cost) / price * 100`."
+                    )
+
+                chk = validate_formula(formula, list(df.columns))
+
+                if "error" in chk:
+                    st.error(chk["error"])
+                else:
+                    st.caption(
+                        "Valid formula - uses columns: "
+                        + (", ".join(chk["used_columns"]) or "(none)")
+                    )
+                    shifts = {}
+                    if chk["used_columns"]:
+                        st.markdown("**Scenario shifts (percent change)**")
+                        for c in chk["used_columns"]:
+                            shifts[c] = st.number_input(
+                                c,
+                                min_value=-90.0,
+                                max_value=300.0,
+                                value=0.0,
+                                step=5.0,
+                                key=f"scn_shift_{c}",
+                            )
+
+                    if st.button("Run scenario", key="scn_btn",
+                                 type="primary"):
+                        st.session_state.scn_result = run_scenario(
+                            df, formula, shifts
+                        )
+                    res = st.session_state.get("scn_result")
+                    if res:
+                        if "error" in res:
+                            st.error(res["error"])
+                        else:
+                            if res["base_nonfinite"] or res[
+                                    "scen_nonfinite"]:
+                                st.warning(
+                                    f"{res['base_nonfinite']} base row(s) "
+                                    f"and {res['scen_nonfinite']} "
+                                    "scenario row(s) produced non-finite "
+                                    "values (e.g. division by zero); "
+                                    "they are excluded from the stats."
+                                )
+                            mean_row = res["summary"][
+                                res["summary"]["stat"] == "mean"
+                            ].iloc[0]
+                            c1, c2, c3 = st.columns(3)
+                            c1.metric(
+                                "Base mean",
+                                f"{mean_row['base']:,.2f}"
+                                if np.isfinite(mean_row["base"])
+                                else "n/a",
+                            )
+                            c2.metric(
+                                "Scenario mean",
+                                f"{mean_row['scenario']:,.2f}"
+                                if np.isfinite(mean_row["scenario"])
+                                else "n/a",
+                            )
+                            c3.metric(
+                                "Mean change",
+                                f"{mean_row['pct_change']:+.1f}%"
+                                if np.isfinite(mean_row["pct_change"])
+                                else "n/a",
+                            )
+
+                            st.subheader("Base vs scenario")
+                            st.dataframe(
+                                res["summary"],
+                                use_container_width=True,
+                            )
+
+                            base_f = res["base"].dropna()
+                            scen_f = res["scenario"].dropna()
+                            if len(base_f) and len(scen_f):
+                                hist_df = pd.concat([
+                                    pd.DataFrame({
+                                        "value": base_f.to_numpy(),
+                                        "series": "Base",
+                                    }),
+                                    pd.DataFrame({
+                                        "value": scen_f.to_numpy(),
+                                        "series": "Scenario",
+                                    }),
+                                ])
+                                fig = px.histogram(
+                                    hist_df, x="value", color="series",
+                                    barmode="overlay", nbins=40,
+                                    opacity=0.65,
+                                    title="Result distribution: "
+                                          "base vs scenario",
+                                )
+                                fig.update_layout(height=400)
+                                st.plotly_chart(
+                                    fig, use_container_width=True
+                                )
+
+                            export = pd.DataFrame({
+                                c: pd.to_numeric(
+                                    df[c], errors="coerce"
+                                ).to_numpy()
+                                for c in res["used_columns"]
+                            })
+                            export["base"] = res["base"].to_numpy()
+                            export["scenario"] = (
+                                res["scenario"].to_numpy()
+                            )
+                            st.download_button(
+                                "Download scenario results (CSV)",
+                                data=export.to_csv().encode("utf-8"),
+                                file_name="scenario_results.csv",
+                                mime="text/csv", key="scn_dl",
+                            )
 
     else:
         st.info("Upload a dataset from the Dashboard first.")
