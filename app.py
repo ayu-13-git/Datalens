@@ -4,11 +4,13 @@ import numpy as np
 import plotly.express as px
 import io
 import json
+from datetime import datetime
+from pathlib import Path
 
 try:
     from styling import diverging_heatmap_css
-except ImportError:  # package-style import (tests / module execution)
-    from datalens.styling import diverging_heatmap_css
+except ImportError:  # package execution (tests import datalens.styling)
+    from datalens.styling import diverging_heatmap_css  # type: ignore
 
 # --- AI Data Assistant: load the pure-pandas interpreter module
 # (datalens/assistant.py) relative to this file, so the app stays a
@@ -29,6 +31,23 @@ try:
 except Exception:
     interpret_query = None
 
+# --- Smart Insights: load the pure-pandas insights module
+# (datalens/insights.py) next to this file, same self-contained-pair
+# pattern as the loaders above.
+try:
+    _insights_path = _pl.Path(__file__).resolve().parent / "insights.py"
+    if _insights_path.exists():
+        _ispec = _ilu.spec_from_file_location(
+            "_datalens_insights", _insights_path
+        )
+        _insights_mod = _ilu.module_from_spec(_ispec)
+        _ispec.loader.exec_module(_insights_mod)
+        build_insights = _insights_mod.build_insights
+    else:
+        build_insights = None
+except Exception:
+    build_insights = None
+
 # --- Predictive Analytics: load the pure-numpy/pandas helpers module
 # (datalens/predictive.py) next to this file, same self-contained-pair
 # pattern as the assistant loader above.
@@ -45,7 +64,6 @@ try:
         forecast_column = _pmod.forecast_column
         linear_regression = _pmod.linear_regression
         predict_value = _pmod.predict_value
-        detect_outliers = _pmod.detect_outliers
         _predictive_ok = True
     else:
         _predictive_ok = False
@@ -409,7 +427,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# Wave 11 design system: brand palette, dark cosmic sidebar, card widgets.
+# Wave 11 design system: brand palette, theme-following sidebar, card widgets.
 # Pure CSS - no JS, no external fonts/assets (keeps the app self-contained).
 st.markdown("""
 <style>
@@ -418,10 +436,6 @@ st.markdown("""
         --dl-teal: #38e0af;
         --dl-blue: #7dd3fc;
         --dl-violet: #a78bfa;
-        --dl-sidebar-bg1: #0b1020;
-        --dl-sidebar-bg2: #101b3a;
-        --dl-sidebar-ink: #dbe6ff;
-        --dl-sidebar-mut: #8fa3c8;
     }
 
     /* ---- scrollbar ---- */
@@ -433,59 +447,6 @@ st.markdown("""
     }
     ::-webkit-scrollbar-thumb:hover { background: rgba(125, 211, 252, 0.55); }
 
-    /* ---- dark cosmic sidebar ---- */
-    [data-testid="stSidebar"] {
-        background: linear-gradient(180deg,
-            var(--dl-sidebar-bg1) 0%, var(--dl-sidebar-bg2) 100%) !important;
-        border-right: 1px solid rgba(125, 211, 252, 0.18) !important;
-    }
-    [data-testid="stSidebar"] label p,
-    [data-testid="stSidebar"] [data-testid="stRadio"] label p {
-        color: var(--dl-sidebar-ink) !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:hover p {
-        color: var(--dl-blue) !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) p {
-        color: var(--dl-teal) !important;
-        font-weight: 600;
-    }
-    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
-        color: var(--dl-sidebar-mut) !important;
-    }
-    [data-testid="stSidebar"] hr {
-        border-color: rgba(125, 211, 252, 0.22) !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stSubHeader"],
-    [data-testid="stSidebar"] [data-testid="stSubHeader"] p {
-        color: #eaf1ff !important;
-    }
-    [data-testid="stSidebar"] [data-baseweb="select"] > div {
-        background-color: rgba(125, 211, 252, 0.07);
-        border-color: rgba(125, 211, 252, 0.3) !important;
-        border-radius: 8px;
-        color: var(--dl-sidebar-ink) !important;
-    }
-    [data-testid="stSidebar"] [data-baseweb="input"] > div {
-        background-color: rgba(125, 211, 252, 0.07);
-        border-color: rgba(125, 211, 252, 0.3) !important;
-        border-radius: 8px;
-        color: var(--dl-sidebar-ink) !important;
-    }
-    [data-testid="stSidebar"] .stButton > button {
-        background: rgba(125, 211, 252, 0.08);
-        border-color: rgba(125, 211, 252, 0.3);
-        color: var(--dl-sidebar-ink);
-    }
-    [data-testid="stSidebar"] .stButton > button:hover {
-        background: rgba(125, 211, 252, 0.16);
-        border-color: var(--dl-blue);
-        color: #ffffff;
-    }
-    [data-testid="stSidebar"] ::-webkit-scrollbar-thumb {
-        background: rgba(125, 211, 252, 0.25);
-    }
-
     /* ---- logo lockup ---- */
     .dl-logo { display: flex; align-items: center; gap: 10px; }
     .dl-logo-mark { flex: 0 0 auto; }
@@ -495,7 +456,7 @@ st.markdown("""
         font-weight: 800;
         letter-spacing: -0.03em;
         line-height: 1.1;
-        color: #f2f6ff;
+        color: var(--text-color);
     }
     .dl-logo-name b {
         background: linear-gradient(90deg, var(--dl-teal), var(--dl-blue),
@@ -509,7 +470,8 @@ st.markdown("""
         display: block;
         font-size: 0.68rem;
         letter-spacing: 0.02em;
-        color: var(--dl-sidebar-mut);
+        color: var(--text-color);
+        opacity: 0.78;
         margin-top: 2px;
     }
     .dl-logo-mark { transition: filter 0.25s ease; }
@@ -561,15 +523,6 @@ st.markdown("""
     }
     [data-testid="stAlert"] { border-radius: 12px; }
     [data-testid="stJson"], pre, code { border-radius: 8px; }
-    [data-testid="stSlider"] [role="slider"] {
-        background-color: var(--dl-teal) !important;
-        border-color: var(--dl-teal) !important;
-        box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.15);
-    }
-    [data-testid="stSliderThumbValue"],
-    [data-testid="stSlider"] [role="slider"] + div {
-        color: var(--dl-teal) !important;
-    }
     :focus-visible {
         outline: 2px solid rgba(56, 224, 175, 0.6) !important;
         outline-offset: 2px;
@@ -731,6 +684,59 @@ def _build_sample_df(key):
     return df
 
 
+def _dl_theme_lock_files():
+    """v1.15.0: locate config.toml files whose [theme] block hides
+    Streamlit's native ⋮-menu theme switch. Checked candidates: the
+    app folder, the current working directory and the user home."""
+    roots = []
+    for candidate in (Path(__file__).resolve().parent, Path.cwd(),
+                      Path.home()):
+        if candidate not in roots:
+            roots.append(candidate)
+    locks = []
+    for root in roots:
+        cfg = root / ".streamlit" / "config.toml"
+        if not cfg.is_file():
+            continue
+        try:
+            text = cfg.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if "[theme]" in text:
+            locks.append(cfg)
+    return locks
+
+
+def _dl_remove_theme_locks(locks):
+    """v1.15.0: surgically strip the [theme] block from locked
+    config.toml files — server/browser settings stay intact and the
+    native ⋮-menu switch is unlocked. The original file is kept as a
+    timestamped backup next to it (nothing is deleted)."""
+    fixed, errors = [], []
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    for cfg in locks:
+        backup = cfg.with_name(f"config.toml.datalens-backup-{stamp}")
+        try:
+            lines = cfg.read_text(encoding="utf-8",
+                                  errors="ignore").splitlines(keepends=True)
+            backup.write_text("".join(lines), encoding="utf-8")
+            kept, dropping = [], False
+            for line in lines:
+                stripped = line.strip()
+                if stripped == "[theme]":
+                    dropping = True
+                    continue
+                if dropping and stripped.startswith("["):
+                    dropping = False
+                if not dropping:
+                    kept.append(line)
+            cfg.write_text("".join(kept), encoding="utf-8")
+            fixed.append(backup)
+        except OSError as exc:
+            errors.append(f"{cfg}: {exc}")
+    return fixed, errors
+
+
 # Sidebar
 with st.sidebar:
 
@@ -770,12 +776,41 @@ with st.sidebar:
     """, unsafe_allow_html=True)
     st.divider()
 
+    # v1.16.0: the in-app theme selector is retired — Streamlit's native
+    # Light/Dark switch in the ⋮ menu (top right) is the single control.
+
+    # v1.15.0: detect and repair theme locks (leftover config.toml with
+    # a [theme] block) that hide Streamlit's native ⋮-menu switch.
+    _locks = _dl_theme_lock_files()
+    if _locks:
+        st.warning(
+            "Streamlit's native ⋮-menu theme switch is currently hidden "
+            "by a theme lock:\n\n- "
+            + "\n- ".join(str(p) for p in _locks)
+        )
+        if st.button("Remove theme lock (keeps a backup)"):
+            _fixed, _errors = _dl_remove_theme_locks(_locks)
+            if _errors:
+                st.error("Could not remove: " + "; ".join(_errors))
+            else:
+                st.session_state["dl_lock_fixed"] = True
+                st.rerun()
+    elif st.session_state.pop("dl_lock_fixed", None):
+        st.success(
+            "Theme lock removed — the [theme] block was stripped and the "
+            "original file kept as config.toml.datalens-backup-*. Now "
+            "restart Streamlit completely: Ctrl+C in the terminal, then "
+            "run the app again. The native ⋮-menu theme switch will "
+            "reappear."
+        )
+
     page = st.radio(
         "Navigation",
         [
             "Dashboard",
             "Data Preview",
             "Data Quality Overview",
+            "Smart Insights",
             "Data Transformation Studio",
             "Data Cleaning",
             "Data Filtering",
@@ -796,7 +831,7 @@ with st.sidebar:
     )
 
     st.divider()
-    st.caption("Version 1.12.1")
+    st.caption("Version 1.17.0")
 
     st.divider()
     st.subheader("Dataset Workspace")
@@ -1100,6 +1135,24 @@ if page == "Dashboard":
             border-radius: 999px;
         }
 
+        /* Wave 14: Streamlit's own paragraph rules use
+           var(--text-color) with higher specificity than the classes
+           above, which made the hero subtitle dark-on-dark in Light
+           mode. Pin all hero text to its always-dark surface so
+           Light/Dark overrides and native theme switches can never
+           darken it again. */
+        .dl-hero p,
+        .dl-hero .dl-hero-sub {
+            color: #9fb3d9 !important;
+        }
+        .dl-hero .dl-badge {
+            color: #c7d7f5 !important;
+        }
+        .dl-hero .dl-hero-title {
+            color: transparent !important;
+            -webkit-text-fill-color: transparent !important;
+        }
+
         @media (max-width: 640px) {
             .dl-bars { display: none; }
             .dl-ring.r2 { display: none; }
@@ -1170,7 +1223,11 @@ if page == "Dashboard":
                     st.session_state.df = _build_sample_df(key)
                     st.session_state.loaded_sample = label
                     st.session_state.uploaded_file_bytes = None
-                    st.session_state.dashboard_file_uploader = None
+                    # v1.16.0: reset the uploader by bumping its key epoch —
+                    # assigning to a widget-backed session key raises
+                    # StreamlitValueAssignmentNotAllowedError.
+                    st.session_state["dl_uploader_epoch"] = (
+                        st.session_state.get("dl_uploader_epoch", 0) + 1)
                     st.session_state.pop("pdf_report", None)
                     st.session_state.pop("chart_png", None)
                     st.rerun()
@@ -1179,11 +1236,13 @@ if page == "Dashboard":
 
         st.subheader("Upload your dataset")
 
+        uploader_key = ("dashboard_file_uploader_"
+                        + str(st.session_state.get("dl_uploader_epoch", 0)))
         uploaded_file = st.file_uploader(
             "Choose a data file",
             type=["csv", "xlsx", "xls", "json", "tsv", "txt", "parquet"],
             help="CSV, Excel, JSON, TSV or Parquet. Processing stays in your browser session.",
-            key="dashboard_file_uploader"
+            key=uploader_key
         )
 
     # Handle an uploaded file (cached, multi-format reader)
@@ -1818,6 +1877,53 @@ elif page == "Data Quality Overview":
             file_name="datalens_quality_report.csv",
             mime="text/csv"
         )
+
+    else:
+        st.info("Upload a dataset from the Dashboard first.")
+
+
+# Smart Insights
+elif page == "Smart Insights":
+
+    st.title("Smart Insights")
+    st.write(
+        "One click, no configuration: the engine scans the loaded "
+        "dataset and reports plain-language findings — data health "
+        "(missing values, duplicates, constant and identifier columns), "
+        "the strongest numeric relationships, skewed distributions, "
+        "notable outliers and dominant categories, each with concrete "
+        "numbers and a practical next step."
+    )
+
+    if st.session_state.df is not None:
+
+        df = st.session_state.df
+
+        if build_insights is None:
+            st.error(
+                "The Smart Insights module could not be loaded "
+                "(datalens/insights.py is missing)."
+            )
+        else:
+            _found = build_insights(df)
+            for _item in _found:
+                _text = f"**{_item['title']}** — {_item['detail']}"
+                if _item["level"] == "warn":
+                    st.warning(_text)
+                elif _item["level"] == "tip":
+                    st.success(_text)
+                else:
+                    st.info(_text)
+            _md = "\n".join(f"- **{i['title']}** — {i['detail']}"
+                            for i in _found)
+            st.divider()
+            st.download_button(
+                label="Download Insights as Markdown",
+                data=f"# DataLens — Smart Insights\n\n{_md}\n",
+                file_name="datalens_smart_insights.md",
+                mime="text/markdown",
+                key="insights_md_download"
+            )
 
     else:
         st.info("Upload a dataset from the Dashboard first.")
